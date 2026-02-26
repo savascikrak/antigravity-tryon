@@ -5,21 +5,30 @@ export default async function handler(req, res) {
 
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const { path } = req.query;
-  const apiPath = Array.isArray(path) ? path.join('/') : path || '';
-  const url = `https://api.replicate.com/v1/${apiPath}`;
+  try {
+    const { path } = req.query;
+    const apiPath = Array.isArray(path) ? path.join('/') : path || '';
+    const url = `https://api.replicate.com/v1/${apiPath}`;
 
-  const headers = {
-    'Content-Type': 'application/json',
-    'Authorization': req.headers.authorization,
-  };
+    const fetchOptions = {
+      method: req.method,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': req.headers.authorization,
+      },
+    };
 
-  const response = await fetch(url, {
-    method: req.method,
-    headers,
-    body: req.method !== 'GET' ? JSON.stringify(req.body) : undefined,
-  });
+    if (req.method === 'POST') {
+      fetchOptions.body = JSON.stringify(req.body);
+    }
 
-  const data = await response.json();
-  res.status(response.status).json(data);
+    const response = await fetch(url, fetchOptions);
+    const text = await response.text();
+
+    res.setHeader('Content-Type', 'application/json');
+    res.status(response.status).send(text);
+
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 }

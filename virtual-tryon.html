@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antigravity — Virtual Try-On</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0C0C0E;
+    --surface: #141416;
+    --border: rgba(255,255,255,0.07);
+    --accent: #E8FF47;
+    --accent2: #FF6B6B;
+    --text: #F0EDE8;
+    --muted: rgba(240,237,232,0.35);
+    --mono: 'DM Mono', monospace;
+    --serif: 'Playfair Display', serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-mark {
+    width: 34px;
+    height: 34px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: #000;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text { line-height: 1; }
+  .logo-text .brand { font-size: 13px; letter-spacing: 3px; color: var(--text); }
+  .logo-text .sub { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-top: 2px; }
+
+  .api-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .api-badge:hover { border-color: var(--accent); color: var(--accent); }
+  .api-badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); }
+  .api-badge.connected .dot { background: var(--accent); }
+
+  /* API KEY PANEL */
+  #api-panel {
+    display: none;
+    padding: 20px 32px;
+    background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border);
+    animation: slideDown 0.2s ease;
+  }
+  @keyframes slideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .api-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .api-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; white-space: nowrap; }
+
+  .api-input {
+    flex: 1;
+    min-width: 280px;
+    max-width: 420px;
+    padding: 9px 14px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    transition: border-color 0.2s;
+  }
+  .api-input:focus { outline: none; border-color: var(--accent); }
+  .api-input::placeholder { color: rgba(255,255,255,0.15); }
+
+  .api-save {
+    padding: 9px 20px;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #000;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: opacity 0.2s;
+  }
+  .api-save:hover { opacity: 0.85; }
+
+  .api-hint { font-size: 10px; color: rgba(255,255,255,0.2); margin-top: 8px; }
+  .api-hint a { color: var(--accent); text-decoration: none; }
+
+  /* MAIN LAYOUT */
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+  }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  /* PANELS */
+  .panel {
+    padding: 28px 24px;
+    border-right: 1px solid var(--border);
+  }
+  .panel:last-child { border-right: none; }
+
+  .panel-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+
+  .panel-title {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--text);
+    margin-bottom: 20px;
+    font-style: italic;
+  }
+
+  /* UPLOAD ZONE */
+  .upload-zone {
+    width: 100%;
+    aspect-ratio: 3/4;
+    border: 1.5px dashed rgba(255,255,255,0.12);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    background: rgba(255,255,255,0.02);
+  }
+
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: rgba(232,255,71,0.04); }
+
+  .upload-zone img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 14px;
+  }
+
+  .upload-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+    border-radius: 14px;
+    gap: 6px;
+  }
+  .upload-zone:hover .upload-overlay { opacity: 1; }
+
+  .upload-icon { font-size: 28px; color: var(--muted); margin-bottom: 8px; }
+  .upload-text { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.5; }
+  .upload-sub { font-size: 10px; color: rgba(255,255,255,0.2); text-align: center; margin-top: 4px; }
+
+  /* TIPS */
+  .tips {
+    margin-top: 16px;
+    padding: 14px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .tips-title { font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 10px; }
+  .tip { font-size: 11px; color: rgba(255,255,255,0.35); margin-bottom: 6px; padding-left: 12px; position: relative; line-height: 1.4; }
+  .tip::before { content: "—"; position: absolute; left: 0; color: var(--accent); opacity: 0.6; }
+
+  /* RESULT PANEL */
+  .result-inner {
+    width: 100%;
+    aspect-ratio: 3/4;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .result-inner img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 15px;
+  }
+
+  .result-placeholder { text-align: center; }
+  .result-placeholder .big { font-size: 36px; margin-bottom: 12px; opacity: 0.2; }
+  .result-placeholder p { font-size: 11px; color: rgba(255,255,255,0.2); }
+
+  /* LOADING */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(12,12,14,0.9);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    border-radius: 15px;
+  }
+  .loading-overlay.active { display: flex; }
+
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.05);
+    border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+  .loading-step { font-size: 10px; color: rgba(255,255,255,0.2); }
+
+  /* GENERATE BUTTON */
+  .generate-btn {
+    width: 100%;
+    padding: 15px;
+    margin-top: 20px;
+    border: none;
+    border-radius: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--accent);
+    color: #000;
+  }
+  .generate-btn:disabled {
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.2);
+    cursor: not-allowed;
+  }
+  .generate-btn:not(:disabled):hover { opacity: 0.88; transform: translateY(-1px); }
+
+  /* DOWNLOAD BUTTONS */
+  .download-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+    display: none;
+  }
+  .download-row.visible { display: flex; }
+
+  .dl-btn {
+    flex: 1;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+  }
+  .dl-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* COST BADGE */
+  .cost-info {
+    margin-top: 12px;
+    font-size: 10px;
+    color: rgba(255,255,255,0.2);
+    text-align: center;
+  }
+  .cost-info span { color: var(--accent); }
+
+  /* STATUS LOG */
+  .status-log {
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 10px;
+    color: rgba(255,255,255,0.25);
+    line-height: 1.8;
+    min-height: 80px;
+    display: none;
+  }
+  .status-log.active { display: block; }
+  .log-line { animation: fadeIn 0.3s ease; }
+  .log-line.ok { color: var(--accent); }
+  .log-line.err { color: var(--accent2); }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* ERROR BOX */
+  .error-box {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: rgba(255,107,107,0.08);
+    border: 1px solid rgba(255,107,107,0.2);
+    border-radius: 8px;
+    font-size: 11px;
+    color: var(--accent2);
+    display: none;
+    line-height: 1.5;
+  }
+  .error-box.active { display: block; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">AG</div>
+    <div class="logo-text">
+      <div class="brand">ANTIGRAVITY</div>
+      <div class="sub">VIRTUAL TRY-ON STUDIO</div>
+    </div>
+  </div>
+  <div class="api-badge" id="apiBadge" onclick="toggleApiPanel()">
+    <div class="dot"></div>
+    <span id="apiBadgeText">API Key Gir</span>
+  </div>
+</header>
+
+<div id="api-panel">
+  <div class="api-row">
+    <div class="api-label">REPLICATE API KEY</div>
+    <input class="api-input" type="password" id="apiKeyInput" placeholder="r8_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+    <button class="api-save" onclick="saveApiKey()">KAYDET</button>
+  </div>
+  <div class="api-hint">
+    Ücretsiz hesap: <a href="https://replicate.com/account/api-tokens" target="_blank">replicate.com/account/api-tokens</a>
+    &nbsp;·&nbsp; Her işlem ~$0.05 — yeni hesaplara $5 ücretsiz kredi veriliyor
+  </div>
+</div>
+
+<main>
+  <!-- MODEL PANEL -->
+  <div class="panel">
+    <div class="panel-label">01 / Model</div>
+    <div class="panel-title">Manken Fotoğrafı</div>
+
+    <div class="upload-zone" id="modelZone" onclick="triggerUpload('modelInput')"
+      ondragover="dragOver(event, 'modelZone')"
+      ondragleave="dragLeave('modelZone')"
+      ondrop="drop(event, 'modelZone', 'modelInput')">
+      <img id="modelPreview" style="display:none" />
+      <div class="upload-overlay">
+        <span style="font-size:18px">🔄</span>
+        <span style="font-size:11px;color:rgba(255,255,255,0.6)">Değiştir</span>
+      </div>
+      <div id="modelPlaceholder">
+        <div class="upload-icon">👤</div>
+        <div class="upload-text">Model fotoğrafını sürükle<br>veya tıkla</div>
+        <div class="upload-sub">JPG, PNG · Önerilen: dikey, tam boy</div>
+      </div>
+    </div>
+    <input type="file" id="modelInput" accept="image/*" style="display:none" onchange="handleUpload(event, 'modelPreview', 'modelPlaceholder', 'modelFile')">
+
+    <div class="tips">
+      <div class="tips-title">İPUÇLARI</div>
+      <div class="tip">Düz duran, net poz tercih et</div>
+      <div class="tip">Sade arka plan, sonucu iyileştirir</div>
+      <div class="tip">Tam vücut görünmesi şart değil</div>
+    </div>
+  </div>
+
+  <!-- ÜRÜN PANEL -->
+  <div class="panel">
+    <div class="panel-label">02 / Ürün</div>
+    <div class="panel-title">Giysi Fotoğrafı</div>
+
+    <div class="upload-zone" id="garmentZone" onclick="triggerUpload('garmentInput')"
+      ondragover="dragOver(event, 'garmentZone')"
+      ondragleave="dragLeave('garmentZone')"
+      ondrop="drop(event, 'garmentZone', 'garmentInput')">
+      <img id="garmentPreview" style="display:none" />
+      <div class="upload-overlay">
+        <span style="font-size:18px">🔄</span>
+        <span style="font-size:11px;color:rgba(255,255,255,0.6)">Değiştir</span>
+      </div>
+      <div id="garmentPlaceholder">
+        <div class="upload-icon">👔</div>
+        <div class="upload-text">Ürün fotoğrafını sürükle<br>veya tıkla</div>
+        <div class="upload-sub">Beyaz arka plan ideal · Detaylar net olsun</div>
+      </div>
+    </div>
+    <input type="file" id="garmentInput" accept="image/*" style="display:none" onchange="handleUpload(event, 'garmentPreview', 'garmentPlaceholder', 'garmentFile')">
+
+    <div class="tips">
+      <div class="tips-title">İPUÇLARI</div>
+      <div class="tip">Beyaz/açık arka plan en iyi sonucu verir</div>
+      <div class="tip">Düz askılı veya yatık çekim ideal</div>
+      <div class="tip">Baskı, dikiş detayları net görünsün</div>
+    </div>
+  </div>
+
+  <!-- SONUÇ PANEL -->
+  <div class="panel">
+    <div class="panel-label">03 / Sonuç</div>
+    <div class="panel-title">Giydirme Çıktısı</div>
+
+    <div class="result-inner" id="resultBox">
+      <div class="result-placeholder" id="resultPlaceholder">
+        <div class="big">✦</div>
+        <p>Fotoğrafları yükle<br>ve oluştur butonuna bas</p>
+      </div>
+      <img id="resultImg" style="display:none" />
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">İşleniyor...</div>
+        <div class="loading-step" id="loadingStep">Model başlatılıyor</div>
+      </div>
+    </div>
+
+    <button class="generate-btn" id="generateBtn" onclick="generate()" disabled>
+      FOTOĞRAF YÜKLE →
+    </button>
+
+    <div class="cost-info">İşlem başına ~<span>$0.05</span> · Replicate üzerinden</div>
+
+    <div class="download-row" id="downloadRow">
+      <a class="dl-btn" id="dlBtn" href="#" download="antigravity-tryon.jpg">
+        ↓ İndir
+      </a>
+      <button class="dl-btn" onclick="reset()">↺ Yenile</button>
+    </div>
+
+    <div class="status-log" id="statusLog"></div>
+    <div class="error-box" id="errorBox"></div>
+  </div>
+</main>
+
+<script>
+  let modelFile = null, garmentFile = null;
+  let apiKey = localStorage.getItem('ag_replicate_key') || '';
+  let resultUrl = null;
+
+  // Init
+  if (apiKey) {
+    document.getElementById('apiKeyInput').value = apiKey;
+    document.getElementById('apiBadgeText').textContent = 'API Bağlı ✓';
+    document.getElementById('apiBadge').classList.add('connected');
+  }
+  updateBtn();
+
+  function toggleApiPanel() {
+    const p = document.getElementById('api-panel');
+    p.style.display = p.style.display === 'block' ? 'none' : 'block';
+  }
+
+  function saveApiKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    if (!key.startsWith('r8_')) {
+      alert('Geçersiz key formatı. "r8_" ile başlamalı.');
+      return;
+    }
+    apiKey = key;
+    localStorage.setItem('ag_replicate_key', key);
+    document.getElementById('apiBadgeText').textContent = 'API Bağlı ✓';
+    document.getElementById('apiBadge').classList.add('connected');
+    document.getElementById('api-panel').style.display = 'none';
+    updateBtn();
+    log('API key kaydedildi', 'ok');
+  }
+
+  function triggerUpload(inputId) {
+    document.getElementById(inputId).click();
+  }
+
+  function handleUpload(event, previewId, placeholderId, fileVar) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const preview = document.getElementById(previewId);
+    preview.src = url;
+    preview.style.display = 'block';
+    document.getElementById(placeholderId).style.display = 'none';
+    if (fileVar === 'modelFile') modelFile = file;
+    if (fileVar === 'garmentFile') garmentFile = file;
+    updateBtn();
+  }
+
+  function dragOver(e, zoneId) {
+    e.preventDefault();
+    document.getElementById(zoneId).classList.add('drag');
+  }
+  function dragLeave(zoneId) {
+    document.getElementById(zoneId).classList.remove('drag');
+  }
+  function drop(e, zoneId, inputId) {
+    e.preventDefault();
+    document.getElementById(zoneId).classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    const input = document.getElementById(inputId);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change'));
+  }
+
+  function updateBtn() {
+    const btn = document.getElementById('generateBtn');
+    if (!modelFile && !garmentFile) {
+      btn.textContent = 'FOTOĞRAF YÜKLE →';
+      btn.disabled = true;
+    } else if (!modelFile) {
+      btn.textContent = 'MODEL FOTOĞRAFI YÜKLE →';
+      btn.disabled = true;
+    } else if (!garmentFile) {
+      btn.textContent = 'ÜRÜN FOTOĞRAFI YÜKLE →';
+      btn.disabled = true;
+    } else if (!apiKey) {
+      btn.textContent = 'API KEY GİR →';
+      btn.disabled = true;
+    } else {
+      btn.textContent = 'GİYDİR →';
+      btn.disabled = false;
+    }
+  }
+
+  function log(msg, type = '') {
+    const log = document.getElementById('statusLog');
+    log.classList.add('active');
+    const line = document.createElement('div');
+    line.className = 'log-line ' + type;
+    line.textContent = '> ' + msg;
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function setLoadingStep(text) {
+    document.getElementById('loadingStep').textContent = text;
+  }
+
+  async function toBase64(file) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function generate() {
+    if (!modelFile || !garmentFile || !apiKey) return;
+
+    // Reset UI
+    document.getElementById('errorBox').classList.remove('active');
+    document.getElementById('resultImg').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'none';
+    document.getElementById('downloadRow').classList.remove('visible');
+    document.getElementById('loadingOverlay').classList.add('active');
+    document.getElementById('generateBtn').disabled = true;
+    document.getElementById('statusLog').innerHTML = '';
+
+    try {
+      log('Fotoğraflar hazırlanıyor...');
+      setLoadingStep('Fotoğraflar yükleniyor');
+
+      const modelB64 = await toBase64(modelFile);
+      const garmentB64 = await toBase64(garmentFile);
+
+      log('Replicate API bağlantısı kuruluyor...');
+      setLoadingStep('API bağlantısı kuruluyor');
+
+      // Start prediction
+      const startRes = await fetch('https://api.replicate.com/v1/predictions', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          version: "c871bb9b046607b680449ecbae55fd8c6d945e0a1948644bf2361b3d021d3ff4",
+          input: {
+            human_img: modelB64,
+            garm_img: garmentB64,
+            garment_des: "clothing item",
+            is_checked: true,
+            is_checked_crop: false,
+            denoise_steps: 30,
+            seed: 42
+          }
+        })
+      });
+
+      if (!startRes.ok) {
+        const err = await startRes.json();
+        throw new Error(err.detail || 'API hatası: ' + startRes.status);
+      }
+
+      const prediction = await startRes.json();
+      log('İşlem başladı: ' + prediction.id, 'ok');
+      setLoadingStep('Model çalışıyor...');
+
+      // Poll for result
+      let attempts = 0;
+      while (attempts < 60) {
+        await new Promise(r => setTimeout(r, 3000));
+        attempts++;
+
+        const pollRes = await fetch(`https://api.replicate.com/v1/predictions/${prediction.id}`, {
+          headers: { 'Authorization': `Bearer ${apiKey}` }
+        });
+        const status = await pollRes.json();
+
+        setLoadingStep(`İşleniyor... (${attempts * 3}s)`);
+
+        if (status.status === 'succeeded') {
+          const output = status.output;
+          const imgUrl = Array.isArray(output) ? output[0] : output;
+          log('Tamamlandı!', 'ok');
+
+          document.getElementById('loadingOverlay').classList.remove('active');
+          const img = document.getElementById('resultImg');
+          img.src = imgUrl;
+          img.style.display = 'block';
+          document.getElementById('dlBtn').href = imgUrl;
+          document.getElementById('downloadRow').classList.add('visible');
+          resultUrl = imgUrl;
+          document.getElementById('generateBtn').disabled = false;
+          document.getElementById('generateBtn').textContent = 'TEKRAR OLUŞTUR →';
+          return;
+        }
+
+        if (status.status === 'failed') {
+          throw new Error(status.error || 'İşlem başarısız oldu');
+        }
+
+        if (status.status === 'canceled') {
+          throw new Error('İşlem iptal edildi');
+        }
+      }
+
+      throw new Error('Zaman aşımı (3 dakika). Tekrar dene.');
+
+    } catch (err) {
+      log('Hata: ' + err.message, 'err');
+      document.getElementById('loadingOverlay').classList.remove('active');
+      document.getElementById('resultPlaceholder').style.display = 'block';
+      const errorBox = document.getElementById('errorBox');
+      errorBox.classList.add('active');
+
+      if (err.message.includes('403') || err.message.includes('Forbidden')) {
+        errorBox.textContent = '⚠ API Key hatalı veya yetersiz bakiye. replicate.com adresini kontrol et.';
+      } else if (err.message.includes('Failed to fetch')) {
+        errorBox.textContent = '⚠ Bağlantı hatası. CORS nedeniyle tarayıcıdan direkt API çağrısı çalışmayabilir. Backend kurulumu gerekli.';
+      } else {
+        errorBox.textContent = '⚠ ' + err.message;
+      }
+
+      document.getElementById('generateBtn').disabled = false;
+      updateBtn();
+    }
+  }
+
+  function reset() {
+    modelFile = null;
+    garmentFile = null;
+    document.getElementById('modelPreview').style.display = 'none';
+    document.getElementById('modelPlaceholder').style.display = 'block';
+    document.getElementById('garmentPreview').style.display = 'none';
+    document.getElementById('garmentPlaceholder').style.display = 'block';
+    document.getElementById('resultImg').style.display = 'none';
+    document.getElementById('resultPlaceholder').style.display = 'block';
+    document.getElementById('downloadRow').classList.remove('visible');
+    document.getElementById('statusLog').innerHTML = '';
+    document.getElementById('statusLog').classList.remove('active');
+    document.getElementById('errorBox').classList.remove('active');
+    document.getElementById('modelInput').value = '';
+    document.getElementById('garmentInput').value = '';
+    updateBtn();
+  }
+</script>
+</body>
+</html>
